@@ -16,7 +16,7 @@ from config_vault import get_kv_secret
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = get_kv_secret("secret/data/django/api") or os.environ.get("DJANGO_SECRET_KEY", "django-insecure-gd$2t(p(!n!!-(mry3uvh$4@6v583f^6g$ci+=+g5g2behc(49")
+SECRET_KEY = get_kv_secret("secret/data/django/api")
 
 DEBUG = True
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'localhost:8000']
