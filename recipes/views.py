@@ -62,6 +62,7 @@ class RecipeListByPrepTime(ListAPIView):
 
 class RecipeNewView(CreateAPIView):
     permission_classes = [PublicReadTokenWrite]
+    required_scopes = ["write"]
     queryset = Recipe.objects.all()
     serializer_class = RecipeSerializer
 
@@ -74,6 +75,7 @@ class RecipeNewView(CreateAPIView):
 
 class RecipeUpdateView(RetrieveUpdateAPIView):
     permission_classes = [PublicReadTokenWrite]
+    required_scopes = ["write"]
     serializer_class = RecipeSerializer
     lookup_field = 'name'
 
@@ -90,6 +92,7 @@ class RecipeUpdateView(RetrieveUpdateAPIView):
 
 class RecipeDeleteView(DestroyAPIView):
     permission_classes = [PublicReadTokenWrite]
+    required_scopes = ["write"]
     queryset = Recipe.objects.all()
 
     def get_object(self):
@@ -104,6 +107,7 @@ class RecipeDeleteView(DestroyAPIView):
 
 class RecipeVoteView(APIView):
     permission_classes = [PublicReadTokenWrite]
+    required_scopes = ["write"]
     def post(self, request, name):
         with transaction.atomic():
             recipe = get_object_or_404(
