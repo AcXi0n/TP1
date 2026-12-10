@@ -1,0 +1,55 @@
+### 1. Autorisation OAuth 2.0 + PKCE
+### Ouvrir cette URL dans le navigateur, se connecter puis autoriser l'application.
+GET http://localhost:8000/o/authorize/?response_type=code&client_id=pxjcU3HFK7iCPe9v4qmEXwHof8QYSN6SHE2HhYUA&redirect_uri=http://localhost:4200/callback&scope=read%20write&code_challenge=Fdu42l4aVTvAEOYKDx2BOafghh5e6t6SK_81bhvvL2Y&code_challenge_method=S256
+
+### 2. Échanger le code reçu dans l'URL de redirection contre un jeton
+# @name getToken
+POST http://localhost:8000/o/token/
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=authorization_code
+&code=REMPLACER_PAR_LE_CODE_RECU
+&redirect_uri=http://localhost:4200/callback
+&client_id=pxjcU3HFK7iCPe9v4qmEXwHof8QYSN6SHE2HhYUA
+&code_verifier=django-tp1-pkce-verifier-2026-abcdefghijklmnopqrstuvwxyz0123456789
+
+> {%
+client.global.set("auth_token", response.body.access_token);
+client.global.set("refresh_token", response.body.refresh_token);
+%}
+
+### 3. Accéder à une API protégée
+PUT http://localhost:8000/api/recipes/Chilli%20Oil/update/
+Authorization: Bearer {{auth_token}}
+Content-Type: application/json
+
+{
+  "recipe_title": "Chilli Oil",
+  "author": "Alice",
+  "category": "Sauce",
+  "instructions": "Mélanger les ingrédients",
+  "ingredients": "Huile, piment",
+  "tags": "épicé",
+  "rating": 4.5,
+  "vote_count": 0,
+  "prep_time": 10
+}
+
+### 4. Rafraîchir le jeton d'accès
+POST http://localhost:8000/o/token/
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=refresh_token
+&refresh_token={{refresh_token}}
+&client_id=pxjcU3HFK7iCPe9v4qmEXwHof8QYSN6SHE2HhYUA
+
+> {%
+client.global.set("auth_token", response.body.access_token);
+%}
+
+### 5. Révoquer le jeton d'accès
+POST http://localhost:8000/o/revoke_token/
+Content-Type: application/x-www-form-urlencoded
+
+token={{auth_token}}
+&client_id=pxjcU3HFK7iCPe9v4qmEXwHof8QYSN6SHE2HhYUA
