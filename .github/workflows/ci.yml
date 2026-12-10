@@ -3,14 +3,32 @@ name: CI
 on:
   push:
   pull_request:
-    
+
+permissions:
+  contents: read
+
 jobs:
   django:
     name: Django - tests and dependency audit
     runs-on: ubuntu-latest
 
+    services:
+      vault:
+        image: hashicorp/vault:1.18
+        ports:
+          - 8200:8200
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: ${{ secrets.VAULT_ROOT_TOKEN }}
+          VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+        options: >-
+          --health-cmd "vault status"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     env:
-      DJANGO_SECRET_KEY: ci-only-secret-key-not-for-production
+      VAULT_ADDR: http://127.0.0.1:8200
+      VAULT_TOKEN: ${{ secrets.VAULT_ROOT_TOKEN }}
 
     steps:
       - name: Check out repository
@@ -27,8 +45,76 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Create Django secret in Vault
+        env:
+          DJANGO_VAULT_SECRET: ${{ secrets.DJANGO_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          secret = os.environ["DJANGO_VAULT_SECRET"]
+          if not secret:
+              raise SystemExit("Le secret GitHub DJANGO_SECRET_KEY n'est pas configuré")
+
+          request = urllib.request.Request(
+              "http://127.0.0.1:8200/v1/secret/data/django/api",
+              data=json.dumps({"data": {"django_secret_key": secret}}).encode(),
+              headers={
+                  "X-Vault-Token": os.environ["VAULT_TOKEN"],
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(request) as response:
+              if response.status != 200:
+                  raise SystemExit(f"Échec de création du secret Vault: HTTP {response.status}")
+          PY
+
       - name: Run Django unit tests
         run: python manage.py test
 
       - name: Audit Python packages
         run: pip-audit -r requirements.txt --strict
+
+  angular:
+    name: Angular - tests and dependency audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check Angular project
+        shell: bash
+        run: |
+          set -e
+          found=0
+          while IFS= read -r -d '' package; do
+            dir=$(dirname "$package")
+            found=1
+            echo "Checking Angular/Node project: $dir"
+            cd "$GITHUB_WORKSPACE/$dir"
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install
+            fi
+            if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+              npm test -- --watch=false --browsers=ChromeHeadless
+            else
+              echo "No npm test script found; skipping tests for $dir"
+            fi
+            npm audit --audit-level=high
+            cd "$GITHUB_WORKSPACE"
+          done < <(find . -name package.json -not -path './node_modules/*' -not -path './.git/*' -print0)
+
+          if [ "$found" -eq 0 ]; then
+            echo "No Angular project found; Angular checks skipped"
+          fi
