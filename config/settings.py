@@ -9,16 +9,19 @@ https://docs.djangoproject.com/en/6.1/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 '''
-
+import os
 from pathlib import Path
 from config_vault import get_kv_secret
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = get_kv_secret("django/api", "django_secret_key")
+# SECRET_KEY = get_kv_secret("django/api", "django_secret_key")
+# ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'localhost:8000']
 
-DEBUG = True
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'localhost:8000']
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+ALLOWED_HOSTS = [os.environ.get('RENDER_EXTERNAL_HOSTNAME'), 'localhost:8000']
+SECRET_KEY = os.environ.get('SECRET_KEY'), 'localhost:8000'
+NODE_API_URL = os.environ.get('NODE_API_URL', 'http://localhost:3000')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -36,6 +39,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -88,7 +92,10 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = 'fr-fr'
 TIME_ZONE = 'Europe/Paris'
 USE_TZ = True
+
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticFiles')
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 CORS_ALLOWED_ORIGINS = ['http://localhost:4200', 'http://127.0.0.1:4200']
 
